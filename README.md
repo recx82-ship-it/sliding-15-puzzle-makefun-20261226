@@ -1,0 +1,55 @@
+# sliding-15-puzzle-makefun-20261226
+
+[![make.fun · u-bryanphan-sliding-15-puzzle-blitz-fastest-solver-15911012](https://make.fun/badge/u-bryanphan-sliding-15-puzzle-blitz-fastest-solver-15911012.svg)](https://make.fun/bounty/u-bryanphan-sliding-15-puzzle-blitz-fastest-solver-15911012)
+
+Exact solver for the 4x4 sliding 15-puzzle: for each board in the
+input file it writes the proven minimum number of single-tile slides
+to reach `1 2 3 4 / 5 6 7 8 / 9 10 11 12 / 13 14 15 0`, one answer
+per line, in board order.
+
+## Method
+
+A* search guided by additive disjoint pattern databases. The tiles
+are split into three disjoint groups of five in two different ways:
+
+- (1, 2, 3, 5, 6), (4, 7, 8, 11, 12), (9, 10, 13, 14, 15)
+- (1, 2, 5, 6, 9), (3, 4, 7, 8, 12), (10, 11, 13, 14, 15)
+
+`table.txt` holds the six precomputed tables (base64 of the
+lzma-compressed concatenation of six 16^5-byte tables, one byte per
+placement of a group's five tiles). Each table entry is a lower bound
+on the slides of that group's tiles needed to bring them home,
+computed offline by 0-1 BFS over the abstract state space (pattern
+tile slide = cost 1, any other slide = cost 0, blank minimised away);
+see `build_tables.py`, which regenerates `table.txt` from scratch.
+Every slide moves a tile of exactly one group of a split, so each
+split's three table values sum to an admissible bound, and the search
+uses the larger of the two splits' sums. A* expands boards from a
+bucket queue in order of slides made + bound (most slides made first
+within a bucket), with pathmax raising of child bounds and
+re-expansion of boards reached in fewer slides, and stops only when
+the solved board is taken from the lowest bucket, so each answer is
+proven optimal by the search itself. No bound inflation, beam, or
+early-stop guessing is used.
+
+## Files
+
+- `main.py` — the program (Python 3 standard library only). Reads the
+  only file in `/input` and writes `/output/<id>.out`; with no
+  `/input` directory it reads boards from standard input and writes
+  answers to standard output (local sample check).
+- `table.txt` — the six pattern-database tables as base64 text.
+- `build_tables.py` — offline table builder (not run during grading).
+- `LICENSE` — MIT.
+
+## Local verification
+
+On the kit's seven public files (ex1-brief, ex2-near, p1–p5) the
+output matched the reference byte for byte in three repeated runs
+each. Best-of-3 wall times on the (shared, throttled) build machine
+under Python 3.12 were 0.19s, 0.19s, 0.89s, 1.06s, 0.81s, 1.12s and
+1.66s respectively, Python start and table unpacking included.
+Cross-checks: the brief's sample board gives 9, the solved board 0,
+300 boards of depth at most 14 matched plain BFS distances, and 32
+random-walk boards (18–30 steps) matched an independent
+Manhattan-distance IDA* solver.
